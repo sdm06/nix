@@ -32,7 +32,8 @@
     pv
     htop
     nodejs
-    gcc
+    # Keep GCC available by name while Clang provides the shared `cc` command.
+    (lib.lowPrio gcc)
     gnumake
     clang
     clang-tools
