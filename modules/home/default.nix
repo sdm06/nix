@@ -28,7 +28,8 @@
     # C / C++ (clangd, clang-format, gcc, gdb, make, cmake, pkg-config)
     clang
     clang-tools
-    gcc
+    # Keep GCC available by name while Clang provides the shared `cc` command.
+    (lib.lowPrio gcc)
     gdb
     gnumake
     cmake
