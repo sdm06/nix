@@ -32,10 +32,11 @@
     pv
     htop
     nodejs
-    # Keep GCC available by name while Clang provides the shared `cc` command.
-    (lib.lowPrio gcc)
+    # Clang provides the shared `cc`/`c++`/binutils paths (hiPrio beats GCC's
+    # wrapper priority 10); GCC stays available by name.
+    gcc
     gnumake
-    clang
+    (lib.hiPrio clang)
     clang-tools
     pkg-config
 

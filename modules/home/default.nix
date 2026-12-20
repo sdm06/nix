@@ -25,11 +25,13 @@
     htop
     gawk
 
-    # C / C++ (clangd, clang-format, gcc, gdb, make, cmake, pkg-config)
-    clang
+    # C / C++ (clangd, clang-format, gcc on Linux, gdb, make, cmake, pkg-config).
+    # Both Clang and GCC wrappers default to priority 10 and ship the same
+    # `cc`/`c++`/binutils paths. Mark Clang hiPrio so Home Manager's buildEnv
+    # resolves collisions in its favour, and omit GCC on Darwin where Clang is
+    # the system compiler (and the only cc provider needed).
+    (lib.hiPrio clang)
     clang-tools
-    # Keep GCC available by name while Clang provides the shared `cc` command.
-    (lib.lowPrio gcc)
     gdb
     gnumake
     cmake
@@ -73,6 +75,8 @@
     # Neovim enables nil_ls / nixfmt / nix treesitter only when `nil` is on PATH.
     nil
     nixfmt
+  ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+    gcc
   ];
 
   programs.git = {
