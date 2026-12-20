@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# tmux-sessionizer — jump to (or create) a tmux session for a project directory.
+set -euo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/tmux-sessionizer/config"
+
+TS_ROOTS=(
+	"$HOME/Projects"
+	"$HOME/Work"
+	"$HOME/Studies"
+	"$HOME/Contributing"
+	"$HOME/personal"
+)
+TS_DEPTH=1
+
+# shellcheck source=/dev/null
+[[ -f $CONFIG ]] && source "$CONFIG"
+
+usage() {
+	cat <<-EOF
+		Usage: tmux-sessionizer [DIRECTORY]
+
+		Pick a project directory or an existing tmux session with fzf and
+		attach/switch to a tmux session named after it. With DIRECTORY, skip
+		fzf and jump straight there.
+
+		Config: $CONFIG
+		  TS_ROOTS=(...)   directories to search
+		  TS_DEPTH=1       max subdirectory depth per root
+	EOF
+}
+
+for arg in "$@"; do
+	case $arg in
+	-h | --help) usage; exit 0 ;;
+	-*) echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
+	esac
+done
+
+if [[ $# -gt 1 ]]; then
+	usage >&2
+	exit 2
+fi
+
+for bin in tmux fzf fd; do
+	command -v "$bin" >/dev/null || { echo "tmux-sessionizer: '$bin' is required" >&2; exit 1; }
+done
+
+sanitize() {
+	local p=${1%/}
+	printf '%s' "${p##*/}" | sed 's/[^A-Za-z0-9_-]/_/g'
+}
+
+switch_to() {
+	if [[ -n ${TMUX:-} ]]; then
+		tmux switch-client -t "=$1"
+	else
+		tmux attach-session -t "=$1"
+	fi
+}
+
+jump_to_dir() {
+	local dir=$1 name
+	[[ -d $dir ]] || { echo "tmux-sessionizer: not a directory: $dir" >&2; exit 1; }
+	dir=$(cd -- "$dir" && pwd -P)
+	name=$(sanitize "$dir")
+
+	if [[ -n ${TMUX:-} ]]; then
+		tmux has-session -t "=$name" 2>/dev/null || tmux new-session -ds "$name" -c "$dir"
+		tmux switch-client -t "=$name"
+	else
+		tmux new-session -A -s "$name" -c "$dir"
+	fi
+}
+
+if [[ $# -eq 1 ]]; then
+	jump_to_dir "$1"
+	exit 0
+fi
+
+# Candidate lines are "kind<TAB>value": existing tmux sessions first, then
+# directories found under each root. fzf displays only the value.
+entries() {
+	local current="" root
+	if [[ -n ${TMUX:-} ]]; then
+		current=$(tmux display-message -p '#S' 2>/dev/null || true)
+	fi
+
+	tmux list-sessions -F $'tmux\t#{session_name}' 2>/dev/null |
+		awk -F'\t' -v c="$current" '$2 != c' || true
+
+	for root in "${TS_ROOTS[@]}"; do
+		[[ -d $root ]] || continue
+		fd --type d --max-depth "$TS_DEPTH" --absolute-path . "$root" 2>/dev/null
+	done | awk '{ sub(/\/$/, ""); if (!seen[$0]++) print "dir\t" $0 }'
+}
+
+selected=$(
+	entries | fzf \
+		--reverse \
+		--delimiter=$'\t' \
+		--with-nth=2.. \
+		--prompt='project > ' \
+		--preview-window='right:50%:border-left' \
+		--preview='
+			kind={1}; value={2}
+			if [ "$kind" = dir ]; then
+				cd -- "$value" 2>/dev/null || exit 0
+				git log -1 --oneline --decorate 2>/dev/null
+				git status --short --branch 2>/dev/null | head -n 30
+				ls -1 --group-directories-first --color=always | head -n 40
+			else
+				tmux list-windows -t "=$value" -F "#{window_index}: #{window_name}"
+			fi
+		'
+) || exit 0
+
+[[ -n $selected ]] || exit 0
+IFS=$'\t' read -r kind value <<<"$selected"
+
+if [[ $kind == tmux ]]; then
+	switch_to "$value"
+else
+	jump_to_dir "$value"
+fi
