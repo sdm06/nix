@@ -6,29 +6,20 @@
   # (VMs, generic desktops) never pull in Broadcom/FaceTime firmware or
   # Apple-specific drivers.
   nixpkgs.config.allowUnfree = true;
+  # Broadcom STA is flagged insecure upstream (unmaintained vendor driver) but
+  # is the only driver for the BCM4360 Wi-Fi card. Allow this package only;
+  # this also applies to config.boot.kernelPackages after NixOS extends it.
+  nixpkgs.config.allowInsecurePredicate = pkg: (pkg.pname or "") == "broadcom-sta";
   hardware.enableAllFirmware = true;
 
   # FaceTime HD camera (BCM1570) + calibration files
   hardware.facetimehd.enable = true;
   hardware.facetimehd.withCalibration = true;
 
-  # Broadcom BCM4360 Wi-Fi (needs the proprietary `wl` driver).
-  # broadcom-sta is flagged insecure upstream (unmaintained vendor driver);
-  # clear only that flag for this package so it builds without pinning a
-  # kernel-specific package name.
-  nixpkgs.overlays = [
-    (final: prev: {
-      linuxPackages = prev.linuxPackages // {
-        broadcom_sta = prev.linuxPackages.broadcom_sta.overrideAttrs (old: {
-          meta = (old.meta or { }) // {
-            knownVulnerabilities = [ ];
-          };
-        });
-      };
-    })
-  ];
-  boot.kernelPackages = lib.mkForce pkgs.linuxPackages;
-  boot.extraModulePackages = [ pkgs.linuxPackages.broadcom_sta ];
+  # Broadcom BCM4360 Wi-Fi (needs the proprietary `wl` driver). Use the
+  # package from config.boot.kernelPackages so it is built against the exact
+  # kernel the system boots.
+  boot.extraModulePackages = [ config.boot.kernelPackages.broadcom_sta ];
   boot.kernelModules = [
     "wl"
     "applesmc"
@@ -43,6 +34,7 @@
     "ssb"
     "bcma"
     "brcmfmac"
+    "brcmsmac"
   ];
 
   # Apple backlight / keyboard / audio quirks
