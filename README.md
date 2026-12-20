@@ -43,12 +43,13 @@ tmux.conf, tmux-sessionizer
 ## What is installed
 
 - **Shell/CLI:** git, neovim, tmux, ripgrep, fd, fzf, jq, tree, gh, lazygit, btop, htop, etc.
+- **Browser:** Firefox (`firefox`) is installed in Home Manager for both NixOS and macOS.
 - **Languages / LSP / formatters** (matching the Neovim config): C/C++ (clang, clang-tools, gcc, gdb, make, cmake, ninja), Go (go, gopls, delve), Rust (rustc, cargo, rust-analyzer, rustfmt, clippy), Zig (zig, zls), Lua (lua5_4, lua-language-server, stylua), JS/TS/Web (nodejs, prettier, typescript, vtsls, vscode-langservers-extracted, tailwindcss-language-server), Python helper.
 - **Nix LSP:** `nil` and `nixfmt` are installed by Home Manager on NixOS/macOS only. `nvim/lua/sdm/lazy/lsp.lua` enables `nil_ls` only when `nil` is on PATH; `conform.lua` adds `nixfmt` and `treesitter.lua` adds the `nix` parser under the same condition. The Arch setup is unaffected.
 - **dwm stack, built from source (not nixpkgs packages):** `dwm`, `st`, `dmenu`, `dwmblocks` from `lukesmithxyz` pinned commits in `pkgs/`, plus `dwmblocks-scripts` (`sb-clock`, `sb-battery`, `sb-volume`, `sb-internet`, `sb-nettraf`, `sb-memory`, `sb-cpu`, and quiet stubs for the remaining configured blocks).
 - **X11 / dwm startup:** no display manager. After boot, log in on a tty as `sdm` and run `startx`. `~/.xinitrc` starts `dwmblocks` and `exec dwm` inside `dbus-run-session`. X11 clipboard works via `xclip`.
 - **Wayland for building your own WM:** river, wlroots, wayland, wayland-protocols, wlr-protocols, wayland-scanner, libxkbcommon, libinput, libdrm, pixman, cairo, pango, libGL, libgbm, seatd, xwayland, xwayland-satellite, portal packages, foot/grim/slurp/wlr-randr/swaybg/etc. Run `nix develop` in this directory for headers + pkg-config + meson/cmake/ninja/clang/gcc/zig/rust/go.
-- **MacBookPro11,4 only** (`modules/nixos/macbook.nix`, imported only by `hosts/macbook.nix`): `broadcom_sta` (`wl`) Wi-Fi with BCM4360, `facetimehd` + calibration, `hardware.enableAllFirmware`, `applesmc`, `apple_gmux`, `hid_apple`, backlight params, thermald/TLP; these packages/drivers are absent from `vm` and `generic`. `hosts/darwin-macbook.nix` + `modules/home/darwin.nix` hold the macOS-only defaults and tools.
+- **MacBookPro11,4 only** (`modules/nixos/macbook.nix`, imported only by `hosts/macbook.nix`): `broadcom_sta` (`wl`) Wi-Fi with BCM4360 on the 6.12 LTS kernel (avoids the `wl` jump_label BUG on 6.18, NixOS/nixpkgs#423858), `facetimehd` + calibration, `hardware.enableAllFirmware`, `applesmc`, `apple_gmux`, `hid_apple`, backlight params, thermald/TLP, plus `usbmuxd` + `ipheth` for iPhone USB tethering; these packages/drivers are absent from `vm` and `generic`. `hosts/darwin-macbook.nix` + `modules/home/darwin.nix` hold the macOS-only defaults and tools.
 
 ## Install from the live ISO
 
@@ -74,7 +75,9 @@ Both modes then mount the target on `/mnt`, copy this `nix/` folder to `/mnt/hom
 nixos-install --flake /mnt/home/sdm/nix-config#macbook --no-root-password
 ```
 
-After reboot: log in on a tty as `sdm` with password `sdm` (change it with `passwd`), then run `startx` to enter dwm.
+After reboot: log in on a tty as `sdm` with password `sdm` (change it with `passwd`), then run `startx` to enter dwm. Launch `firefox` from dmenu.
+
+If Wi-Fi is unavailable, connect an iPhone over USB, enable **Personal Hotspot → Allow Others to Join**, unlock it and accept **Trust This Computer** (or run `idevicepair pair` as `sdm`), then load/replug the phone. NetworkManager should automatically pick up the iPhone USB Ethernet interface (`ipheth`) and get DHCP; check with `ip -br link` and `nmcli device status`.
 
 On the MacBook, systemd-boot is installed with `canTouchEfiVariables = false` (Apple firmware); hold **Option/Alt** at boot and pick **EFI Boot** if macOS is also present.
 
@@ -97,6 +100,6 @@ sudo nix run nix-darwin/nix-darwin-26.05#darwin-rebuild -- switch --flake .#macb
 ./rebuild.sh --update        # afterwards: sudo darwin-rebuild switch --flake .#macbook
 ```
 
-Note: `x86_64-darwin` (Intel macOS) was dropped in nixpkgs 26.11, so the Darwin inputs are pinned to `nixos-26.05`, `home-manager/release-26.05`, and `nix-darwin-26.05`. NixOS hosts stay on `nixos-unstable`. `broadcom_sta` is flagged insecure upstream; `modules/nixos/macbook.nix` clears that flag only for this package on the MacBook host.
+Note: `x86_64-darwin` (Intel macOS) was dropped in nixpkgs 26.11, so the Darwin inputs are pinned to `nixos-26.05`, `home-manager/release-26.05`, and `nix-darwin-26.05`. NixOS hosts stay on `nixos-unstable`, except the MacBook which pins `linuxPackages_6_12` for the Broadcom `wl` driver. `broadcom_sta` is flagged insecure upstream; `modules/nixos/macbook.nix` allows that package only and enables `usbmuxd` for iPhone USB tethering.
 
 If you want another Linux distro on the MacBook instead of NixOS, Fedora Workstation or Arch Linux have the best MacBookPro11,4 support (Broadcom `wl`, `facetimehd`, applesmc); this flake's `macbook` host is recommended for a reproducible setup.

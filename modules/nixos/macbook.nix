@@ -19,9 +19,15 @@
   # Broadcom BCM4360 Wi-Fi (needs the proprietary `wl` driver). Use the
   # package from config.boot.kernelPackages so it is built against the exact
   # kernel the system boots.
+  #
+  # Keep the MacBook on the 6.12 LTS kernel: broadcom-sta's wl module hits a
+  # jump_label kernel BUG on 6.18 (NixOS/nixpkgs#423858). 6.12 loads wl
+  # cleanly, and facetimehd/other MacBook modules build against it too.
+  boot.kernelPackages = lib.mkForce pkgs.linuxPackages_6_12;
   boot.extraModulePackages = [ config.boot.kernelPackages.broadcom_sta ];
   boot.kernelModules = [
     "wl"
+    "ipheth" # Apple iPhone USB Ethernet (Personal Hotspot)
     "applesmc"
     "apple_gmux"
     "hid_apple"
@@ -49,6 +55,10 @@
   services.tlp.enable = true;
   services.upower.enable = true;
 
+  # iPhone USB tethering: usbmuxd handles pairing/trust so the iPhone exposes
+  # its USB Ethernet gadget (bound by ipheth above) to NetworkManager.
+  services.usbmuxd.enable = true;
+
   # MacBook-specific userspace tools
   environment.systemPackages = with pkgs; [
     acpi
@@ -59,5 +69,6 @@
     smartmontools
     nvme-cli
     broadcom-bt-firmware
+    libimobiledevice
   ];
 }

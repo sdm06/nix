@@ -75,6 +75,9 @@
     # Neovim enables nil_ls / nixfmt / nix treesitter only when `nil` is on PATH.
     nil
     nixfmt
+
+    # Browser (X11/dwm or Wayland)
+    firefox
   ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
     gcc
   ];
