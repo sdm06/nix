@@ -57,12 +57,18 @@ Use the custom ISO built from this flake (`./build-iso.sh`) or an official NixOS
 ```bash
 git clone https://github.com/sdm06/nix.git ~/nix-config
 cd ~/nix-config
+# Whole-disk install (ERASES the disk):
 sudo ./install.sh --host macbook --disk /dev/nvme0n1
+# Dual-boot on a MacBook with macOS on /dev/sda1, ESP on /dev/sda2,
+# swap on /dev/sda3 and a Linux partition on /dev/sda4:
+sudo ./install.sh --host macbook --esp /dev/sda2 --swap /dev/sda3 --root /dev/sda4
 # VM example:
 # sudo ./install.sh --host vm --disk /dev/vda --yes
 ```
 
-`install.sh` creates a 4K-aligned GPT layout (1 GiB ESP `NIXOSBOOT`, 8 GiB swap `nixos-swap`, ext4 root `nixos`), mounts it on `/mnt`, copies this `nix/` folder to `/mnt/home/sdm/nix-config`, overwrites `hardware-configuration.nix` with `nixos-generate-config --show-hardware-config`, and runs:
+In whole-disk mode `install.sh` creates a 4K-aligned GPT layout (1 GiB ESP `NIXOSBOOT`, 8 GiB swap `nixos-swap`, ext4 root `nixos`). With `--esp/--swap/--root` it reuses existing partitions: the ESP (must be FAT32) is mounted at `/boot` and never formatted, swap is reused, and the root partition is preserved unless blank or `--format-root` is passed. `/dev/sda1` (macOS) is not touched.
+
+Both modes then mount the target on `/mnt`, copy this `nix/` folder to `/mnt/home/sdm/nix-config`, overwrite `hardware-configuration.nix` with `nixos-generate-config --show-hardware-config`, and run:
 
 ```bash
 nixos-install --flake /mnt/home/sdm/nix-config#macbook --no-root-password
